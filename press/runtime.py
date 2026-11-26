@@ -10,6 +10,7 @@ from finish.http import handle_finish_request
 from paper.http import handle_paper_request
 from plate.http import handle_plate_request
 from plate.seed import seed_missing_drafts
+from press.carrier_http import handle_carrier_request
 from press.http import handle_imprint_request
 from proof.http import handle_issue_request, handle_load_request
 from workshop import BusinessError, canonical_json, not_found
@@ -28,6 +29,7 @@ _STATION_ROUTES = {
     "observations": handle_paper_request,
     "impressions": handle_imprint_request,
     "acceptances": handle_finish_request,
+    "carriers": handle_carrier_request,
 }
 
 
@@ -46,12 +48,21 @@ def _initialize(path, mode):
             raise ValueError("Database belongs to a different workshop mode.")
         script = (_SCHEMA_DIR / f"{mode}.sql").read_text(encoding="utf-8")
         db.executescript(f"BEGIN IMMEDIATE;\n{script}\nPRAGMA application_id = {_MODES[mode]};\nCOMMIT;")
+        if mode == "station":
+            _migrate_station(db)
         if mode == "authoring":
             seed_missing_drafts(db)
     except BaseException:
         db.close()
         raise
     return db
+
+
+def _migrate_station(db):
+    """Add columns/tables introduced after a station database was first created."""
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(impressions)")}
+    if "slot_receipt" not in columns:
+        db.execute("ALTER TABLE impressions ADD COLUMN slot_receipt TEXT")
 
 
 def open_authoring_store(path):

@@ -4,8 +4,9 @@ from dataclasses import dataclass
 from paper.intake import read_sheet
 from paper.orientation import remaining_directions
 from plate.geometry import GridPoint
+from press.membership import is_mounted
 from proof.loading import read_loaded_proof
-from workshop import canonical_json, transaction
+from workshop import BusinessError, canonical_json, transaction
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,9 @@ def read_sheet_directions(db, sheet_id, layout):
 def record_observation(db, sheet_id, probe, point):
     with transaction(db, write=True):
         sheet = read_sheet(db, sheet_id)
+        if is_mounted(db, sheet_id):
+            raise BusinessError("carrier_managed",
+                                "Mounted papers take no further readings.", 409)
         layout = read_loaded_proof(db, sheet.proof_id).layout
         readings = _readings(read_observations(db, sheet_id))
         directions = remaining_directions(layout, [*readings, (probe, point)])

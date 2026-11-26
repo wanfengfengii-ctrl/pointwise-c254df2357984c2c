@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from paper.observations import read_sheet_directions
 from press.candidates import evaluate_back_request
 from press.history import Impression, append_impression, read_print_facts
+from press.membership import is_mounted
 from press.positions import front_position
 from proof.layout import BACK_OFFSETS, FRONT_OFFSETS
 from workshop import BusinessError, transaction
@@ -26,6 +27,9 @@ def imprint_sheet(db, sheet_id, face, command):
     with transaction(db, write=True):
         facts = read_print_facts(db, sheet_id)
         layout = facts.proof.layout
+        if face == "back" and is_mounted(db, sheet_id):
+            raise BusinessError("carrier_managed",
+                                "Back printing for this paper is handled by its carrier.", 409)
         by_face = {item.face: item for item in facts.impressions}
         if face in by_face:
             raise BusinessError("already_printed", "This face already has an impression.", 409)

@@ -15,6 +15,8 @@ def check_sheet_completion(facts: PrintFacts) -> Completion:
     proof = facts.proof
     layout = proof.layout
     entry = {"sheet_id": sheet.sheet_id, "proof_id": proof.proof_id, "edition_id": proof.edition_id}
+    if facts.carrier is not None and not facts.carrier["identified"]:
+        return Completion(False, {**entry, "reason": "pending_identity"})
     impressions = facts.impressions
     expected_faces = ("front", "back") if layout.sides == "double" else ("front",)
     if tuple(item.face for item in impressions) != expected_faces:
